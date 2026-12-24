@@ -53,6 +53,12 @@ function newDay(){const t=day();if(S.day===t)return;const n=Math.max(1,Math.roun
 S.kids.forEach(k=>{k.done=[];k.full=Math.max(0,k.full-20*n)});S.day=t;save()}
 function pickPhoto(k){const f=document.createElement('input');f.type='file';f.accept='image/*';f.style.display='none';document.body.append(f);
 f.onchange=()=>{const file=f.files[0];f.remove();if(!file)return;const im=new Image();im.onload=()=>{const m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=200;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,200,200);URL.revokeObjectURL(im.src);k.photo=c.toDataURL('image/jpeg',.8);save();render()};im.src=URL.createObjectURL(file)};f.click()}
+const NEG=['🤼 Pelearse','🙉 No hacer caso','🤔 Olvidarse algo','📢 Gritar'];
+function negative(k){const d=$('#dlg'),last=(k.neg||[]).at(-1);
+d.innerHTML=`<h2>${esc(k.name)}: ¿qué ha pasado?</h2>${NEG.map((n,j)=>`<button class="task" data-n="${j}">${n}</button>`).join('')}<div class="row" style="margin-top:12px"><button id="no">Cerrar</button><button id="undo" ${last&&last.d===S.day?'':'disabled'}>↩️ Quitar el último de hoy</button></div>`;
+d.showModal();$('#no').onclick=()=>d.close();
+d.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{const c=(k.neg||[]).filter(n=>n.d===S.day).length+1,lost=c%3===0&&k.stars>0?1:0;k.stars-=lost;(k.neg=k.neg||[]).push({d:S.day,t:+b.dataset.n,lost});k.neg=k.neg.slice(-50);k.msg=NEG[+b.dataset.n]+(lost?': 3 avisos, −1 ⭐.':': aviso '+((c-1)%3+1)+' de 3.');save();d.close();render()});
+$('#undo').onclick=()=>{const n=k.neg.pop();k.stars+=n.lost;k.msg='';save();d.close();render()}}
 function pet(i,sad){
 const O=i?'#e58fbd':'#2450b8';
 const eye=x=>`<g class="eye"><ellipse cx="${x}" cy="54" rx="9" ry="11" fill="#fff"/><ellipse cx="${x}" cy="56" rx="7" ry="9" fill="${i?'#7a3fb0':'#163a45'}"/><circle cx="${x+3}" cy="51" r="3.2" fill="#fff"/><circle cx="${x-3}" cy="60" r="1.6" fill="#fff"/></g>`;
@@ -80,7 +86,7 @@ ${k.msg?`<div class="msg">💬 ${esc(k.msg)}</div>`:''}<div class="stage"><div c
 <div class="row"><span>Nivel ${lvl}</span><span>${k.full<30?'Tengo hambre':k.full<70?'Estoy bien':'¡Lleno y feliz!'}</span></div>
 <div class="bar"><span style="width:${k.full}%"></span></div>
 <button class="feed" data-a="feed" data-i="${i}" ${k.food?'':'disabled'}>🍎 Dar de comer (${k.food})</button>${tasks}
-<h2>🎁 Premios</h2><div class="row">${S.rewards.map((r,j)=>{const[cost,ico,name]=r.split('|');
+<h2>⚠️ Puntos negativos</h2><button data-a="neg" data-i="${i}">Anotar aviso (hoy: ${(k.neg||[]).filter(n=>n.d===S.day).length})</button><h2>🎁 Premios</h2><div class="row">${S.rewards.map((r,j)=>{const[cost,ico,name]=r.split('|');
 return`<button data-a="buy" data-i="${i}" data-t="${j}" ${k.stars>=+cost?'':'disabled'}>${esc(ico)} ${esc(name||'')} ⭐${+cost}</button>`}).join('')}</div></section>`}).join('')}
 function askPin(then){const d=$('#dlg');d.innerHTML=`<h2>PIN de padres</h2><input id="p" type="password" inputmode="numeric"><div class="row"><button id="no">Cancelar</button><button id="ok">Entrar</button></div>`;
 d.showModal();$('#no').onclick=()=>d.close();$('#ok').onclick=()=>{if($('#p').value===S.pin){d.close();then()}else $('#p').value=''}}
@@ -104,6 +110,7 @@ if(a==='task'){const x=k.tasks[t];if(k.done.includes(x))return;const p=k.pend.fi
 if(p<0){k.pend.push({t:x,d:S.day});k.msg='¡Enviado! Falta que papá o mamá lo revisen.'}else{k.pend.splice(p,1);k.msg=''}}
 if(a==='feed'&&k.food){k.food--;k.fed++;k.full=Math.min(100,k.full+15);save();render(+i);return}
 if(a==='photo'){askPin(()=>pickPhoto(k));return}
+if(a==='neg'){askPin(()=>negative(k));return}
 if(a==='buy'){askPin(()=>{const c=+S.rewards[t].split('|')[0];if(k.stars>=c){k.stars-=c;save();render()}});return}
 save();render()};
 document.addEventListener('visibilitychange',()=>render());
