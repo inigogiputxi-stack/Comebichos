@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Comebichos">
+<title>Comebichos</title>
+<style>
+:root{--bg:#e8f4f1;--card:#fff;--ink:#163a45;--line:#b9d8d1;--go:#1f8a70;--sun:#ffc53d;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10252c;--card:#1a363f;--ink:#eaf6f3;--line:#35606a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px ui-rounded,"SF Pro Rounded",system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 32px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:0;font-size:28px}h2{font-size:20px;margin:16px 0 8px}
+button,input,textarea{font:inherit;color:inherit;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:10px 14px}
+button{font-weight:700;cursor:pointer}button:disabled{opacity:.4}
+#kids{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px}
+section{background:var(--card);border-radius:28px;padding:18px}
+.stage{height:170px;display:flex;align-items:flex-end;justify-content:center}
+.pet{position:relative;background:var(--c);border-radius:50% 50% 42% 42%;transition:width .4s,height .4s}
+.pet i{position:absolute;top:30%;width:18%;aspect-ratio:1;border-radius:50%;background:#163a45;border:4px solid #fff;left:22%}
+.pet i+i{left:60%}
+.pet b{position:absolute;left:38%;top:62%;width:24%;height:12%;background:#163a45;border-radius:0 0 99px 99px}
+.pet.sad b{border-radius:99px 99px 0 0}
+.eat{animation:eat .5s 2}@keyframes eat{50%{transform:scale(1.12,.88)}}
+.bar{height:14px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0}.bar span{display:block;height:100%;background:var(--go)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.feed{width:100%;background:var(--sun);color:#163a45;border-color:var(--sun);font-size:22px}
+.task{width:100%;display:flex;gap:12px;align-items:center;text-align:left;margin-top:8px;font-size:20px}
+.task span{font-size:32px}.task.wait{border:3px dashed var(--sun)}.msg{background:var(--sun);color:#163a45;border-radius:14px;padding:10px 14px;margin:8px 0;font-weight:700}.task.done{background:var(--go);border-color:var(--go);color:#fff}
+dialog{border:0;border-radius:24px;background:var(--card);color:var(--ink);width:min(560px,94vw);padding:20px}
+dialog::backdrop{background:#0008}
+dialog input,textarea{width:100%;margin:4px 0 10px}
+</style>
+</head>
+<body>
+<header><h1>Comebichos</h1><div><button id="review"></button> <button id="parents">⚙️ Padres</button></div></header>
+<main id="kids"></main>
+<dialog id="dlg"></dialog>
+<script>
+const KEY='comebichos-v1';
+const day=()=>new Date().toLocaleDateString('sv');
+const DEF={pin:'1234',day:day(),
+kids:[{name:'Peque 1',c:'#ff7a70'},{name:'Peque 2',c:'#8b7cf6'}].map(k=>({...k,stars:0,food:0,fed:0,full:60,done:[],
+tasks:['mañana|🛏️|Hacer la cama','mañana|👕|Vestirme','tarde|🧸|Recoger juguetes','tarde|🎒|Preparar la mochila','noche|🦷|Lavarme los dientes','noche|📖|Leer un rato']})),
+rewards:['5|🍦|Un helado','10|🎬|Elegir la peli','25|🎲|Noche de juegos']};
+let S;try{S=JSON.parse(localStorage.getItem(KEY))||DEF}catch(e){S=DEF}
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('No se ha podido guardar')}}
+function newDay(){const t=day();if(S.day===t)return;const n=Math.max(1,Math.round((new Date(t)-new Date(S.day))/864e5));
+S.kids.forEach(k=>{k.done=[];k.full=Math.max(0,k.full-20*n)});S.day=t;save()}
+function render(eating){newDay();
+S.kids.forEach(k=>k.pend=k.pend||[]);
+const np=S.kids.reduce((n,k)=>n+k.pend.length,0);$('#review').textContent='✅ Revisar ('+np+')';$('#review').disabled=!np;
+$('#kids').innerHTML=S.kids.map((k,i)=>{const lvl=Math.floor(k.fed/10)+1,size=Math.min(160,90+lvl*10);
+const tasks=['mañana','tarde','noche'].map(m=>{const l=k.tasks.filter(t=>t.startsWith(m+'|'));if(!l.length)return'';
+return`<h2>${{mañana:'☀️ Mañana',tarde:'🌤️ Tarde',noche:'🌙 Noche'}[m]}</h2>`+l.map(t=>{const[,ico,name]=t.split('|'),d=k.done.includes(t),w=!d&&k.pend.some(p=>p.t===t&&p.d===S.day);
+return`<button class="task ${d?'done':w?'wait':''}" data-a="task" data-i="${i}" data-t="${k.tasks.indexOf(t)}"><span>${esc(ico)}</span>${esc(name||'')}${d?' ✓':w?' ⏳ Esperando aprobación':''}</button>`}).join('')}).join('');
+return`<section><div class="row"><h1>${esc(k.name)}</h1><strong>⭐ ${k.stars}</strong></div>
+${k.msg?`<div class="msg">💬 ${esc(k.msg)}</div>`:''}<div class="stage"><div class="pet ${k.full<30?'sad':''} ${eating===i?'eat':''}" style="--c:${esc(k.c)};width:${size}px;height:${size}px"><i></i><i></i><b></b></div></div>
+<div class="row"><span>Nivel ${lvl}</span><span>${k.full<30?'Tengo hambre':k.full<70?'Estoy bien':'¡Lleno y feliz!'}</span></div>
+<div class="bar"><span style="width:${k.full}%"></span></div>
+<button class="feed" data-a="feed" data-i="${i}" ${k.food?'':'disabled'}>🍎 Dar de comer (${k.food})</button>${tasks}
+<h2>🎁 Premios</h2><div class="row">${S.rewards.map((r,j)=>{const[cost,ico,name]=r.split('|');
+return`<button data-a="buy" data-i="${i}" data-t="${j}" ${k.stars>=+cost?'':'disabled'}>${esc(ico)} ${esc(name||'')} ⭐${+cost}</button>`}).join('')}</div></section>`}).join('')}
+function askPin(then){const d=$('#dlg');d.innerHTML=`<h2>PIN de padres</h2><input id="p" type="password" inputmode="numeric"><div class="row"><button id="no">Cancelar</button><button id="ok">Entrar</button></div>`;
+d.showModal();$('#no').onclick=()=>d.close();$('#ok').onclick=()=>{if($('#p').value===S.pin){d.close();then()}else $('#p').value=''}}
+function settings(){const d=$('#dlg');d.innerHTML=`<h2>Ajustes</h2>`+S.kids.map((k,i)=>`<label>Nombre<input id="n${i}" value="${esc(k.name)}"></label><label>Tareas (momento|dibujo|texto)<textarea id="t${i}" rows="6">${esc(k.tasks.join('\n'))}</textarea></label>`).join('')+
+`<label>Premios (estrellas|dibujo|texto)<textarea id="r" rows="4">${esc(S.rewards.join('\n'))}</textarea></label><label>PIN<input id="pin" value="${esc(S.pin)}" inputmode="numeric"></label><div class="row"><button id="no">Cancelar</button><button id="ok">Guardar</button></div>`;
+d.showModal();const lines=id=>$(id).value.split('\n').map(x=>x.trim()).filter(Boolean);
+$('#no').onclick=()=>d.close();$('#ok').onclick=()=>{S.kids.forEach((k,i)=>{k.name=$('#n'+i).value||k.name;k.tasks=lines('#t'+i);k.done=k.done.filter(t=>k.tasks.includes(t));k.pend=k.pend.filter(p=>k.tasks.includes(p.t))});
+S.rewards=lines('#r').filter(r=>+r.split('|')[0]>0);S.pin=$('#pin').value||S.pin;save();d.close();render()}}
+function review(){const d=$('#dlg'),l=S.kids.flatMap((k,i)=>k.pend.map((p,j)=>({k,p,i,j})));
+if(!l.length){d.close();return}const{k,p,j}=l[0],[,ico,name]=p.t.split('|');
+d.innerHTML=`<h2>${esc(k.name)}: ${esc(ico)} ${esc(name||'')}</h2><p>${esc(p.d)} · quedan ${l.length}</p><label>Mensaje (opcional)<input id="m" maxlength="120" placeholder="¡Muy bien!"></label><div class="row"><button id="no">Cerrar</button><button id="ko">❌ Repetir</button><button id="ok">✅ Aprobar</button></div>`;
+if(!d.open)d.showModal();
+const end=ok=>{const m=$('#m').value.trim();k.pend.splice(j,1);
+if(ok){k.stars++;k.food++;if(p.d===S.day)k.done.push(p.t)}
+k.msg=(name||'Tarea')+': '+(m||(ok?'¡Aprobada! +1 ⭐ y +1 🍎':'Repásala y vuelve a marcarla.'));save();render();review()};
+$('#ok').onclick=()=>end(true);$('#ko').onclick=()=>end(false);$('#no').onclick=()=>d.close()}
+$('#review').onclick=()=>askPin(review);
+$('#parents').onclick=()=>askPin(settings);
+$('#kids').onclick=e=>{const b=e.target.closest('button');if(!b)return;newDay();const{a,i,t}=b.dataset,k=S.kids[i];
+if(a==='task'){const x=k.tasks[t];if(k.done.includes(x))return;const p=k.pend.findIndex(q=>q.t===x&&q.d===S.day);
+if(p<0){k.pend.push({t:x,d:S.day});k.msg='¡Enviado! Falta que papá o mamá lo revisen.'}else{k.pend.splice(p,1);k.msg=''}}
+if(a==='feed'&&k.food){k.food--;k.fed++;k.full=Math.min(100,k.full+15);save();render(+i);return}
+if(a==='buy'){askPin(()=>{const c=+S.rewards[t].split('|')[0];if(k.stars>=c){k.stars-=c;save();render()}});return}
+save();render()};
+document.addEventListener('visibilitychange',()=>render());
+render();
+</script>
+</body>
+</html>
